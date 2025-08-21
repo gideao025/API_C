@@ -46,7 +46,7 @@ check-deps:
 	@which pg_config > /dev/null && echo "✓ PostgreSQL dev instalado" || echo "✗ PostgreSQL dev não encontrado"
 	@ldconfig -p | grep -q libpq && echo "✓ libpq encontrado" || echo "✗ libpq não encontrado"
 	@ldconfig -p | grep -q libcjson && echo "✓ libcjson encontrado" || echo "✗ libcjson não encontrado"
-	@echo "Se alguma dependência estiver faltando, execute: make install-deps-ubuntu"
+	@echo "Se alguma dependência estiver faltando, execute: make install-deps-SUADISTRO"
 
 # Instalar dependências no Ubuntu/Debian
 install-deps-ubuntu:
@@ -61,6 +61,10 @@ install-deps-ubuntu:
 # Instalar dependências no CentOS/RHEL/Fedora
 install-deps-fedora:
 	sudo dnf install -y gcc make postgresql-devel libcjson-devel postgresql-server
+
+# Instalar dependências no Arch Linux
+install-deps-arch:
+	sudo pacman -Syu --needed gcc make postgresql-libs cjson postgresql
 
 # Instalar dependências no macOS
 install-deps-macos:

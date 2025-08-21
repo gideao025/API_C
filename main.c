@@ -190,6 +190,9 @@ char* create_response(http_response_t *resp) {
         "Content-Type: %s\r\n"
         "Content-Length: %ld\r\n"
         "Connection: close\r\n"
+        "Access-Control-Allow-Origin: *\r\n"              // <--- habilita CORS
+        "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" // <--- métodos permitidos
+        "Access-Control-Allow-Headers: Content-Type\r\n"  // <--- headers permitidos
         "\r\n"
         "%s",
         resp->status,
@@ -203,10 +206,10 @@ char* create_response(http_response_t *resp) {
 
 // Handler para GET /users
 char* handle_get_users(void) {
-    return db_query_json("SELECT id, name, email FROM users ORDER BY id");
+    return db_query_json("SELECT id, name, email, created_at FROM apidb.users ORDER BY id");
 }
 
-char* handle_del_users(const char *json_body) {
+int handle_del_users(const char *json_body) {
     cJSON *json = cJSON_Parse(json_body);
     char query[512];
     char *name, *email;
@@ -226,7 +229,7 @@ char* handle_del_users(const char *json_body) {
     email = email_item->valuestring;
     
     snprintf(query, sizeof(query),
-        "DELETE FROM users WHERE name = '%s' and email = '%s'",
+        "DELETE FROM apidb.users WHERE name = '%s' and email = '%s'",
         name, email);
     
     result = db_execute(query);
@@ -256,7 +259,7 @@ int handle_post_users(const char *json_body) {
     email = email_item->valuestring;
     
     snprintf(query, sizeof(query),
-        "INSERT INTO users (name, email) VALUES ('%s', '%s')",
+        "INSERT INTO apidb.users (name, email) VALUES ('%s', '%s')",
         name, email);
     
     result = db_execute(query);
@@ -269,6 +272,12 @@ int handle_post_users(const char *json_body) {
 void handle_request(int client_socket, http_request_t *req) {
     http_response_t resp = {0};
     char *response_str;
+    
+    if (strcmp(req->method, "OPTIONS") == 0) {
+        resp.status = 204; // No Content
+        resp.content_type = "text/plain";
+        resp.body = "";
+    }
     
     // GET /users
     if (strcmp(req->method, "GET") == 0 && strcmp(req->path, "/users") == 0) {
@@ -419,15 +428,22 @@ int main(int argc, char *argv[]) {
         fprintf(stderr, "Falha ao conectar no banco\n");
         return 1;
     }
-    
+    const char *schema = "CREATE SCHEMA IF NOT EXISTS apidb AUTHORIZATION apiuser";
+
     // Criar tabela se não existir
     const char *create_table = 
-        "CREATE TABLE IF NOT EXISTS users ("
+        "CREATE TABLE IF NOT EXISTS apidb.users ("
         "id SERIAL PRIMARY KEY,"
         "name VARCHAR(100) NOT NULL,"
         "email VARCHAR(100) UNIQUE NOT NULL,"
         "created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP"
         ")";
+    
+    if (db_execute(schema) != 0) {
+        fprintf(stderr, "Falha ao criar schema\n");
+        db_close();
+        return 1;
+    }
     
     if (db_execute(create_table) != 0) {
         fprintf(stderr, "Falha ao criar tabela\n");
@@ -435,7 +451,7 @@ int main(int argc, char *argv[]) {
         return 1;
     }
     
-    printf("Tabela 'users' criada/verificada\n");
+    printf("Schema e Tabela 'users' criada/verificada\n");
     
     // Iniciar servidor
     int result = start_server();

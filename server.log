@@ -1,1 +1,4 @@
+NOTICE:  schema "apidb" already exists, skipping
 NOTICE:  relation "users" already exists, skipping
+Comando falhou: ERROR:  duplicate key value violates unique constraint "users_email_key"
+DETAIL:  Key (email)=(mariana@email.com) already exists.
